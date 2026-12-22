@@ -19,7 +19,7 @@ read -r run sha checksum < manifest
 if [[ -f /opt/yeho-habbits/deployed ]]; then
   (( run > $(cut -d' ' -f2 /opt/yeho-habbits/deployed) )) || exit 0
 fi
-get -L "https://raw.githubusercontent.com/yeganeh666/yeho-habbits/$ref/bundle.enc" -o bundle.enc
+get -H 'Accept: application/vnd.github.raw+json' "$base/contents/bundle.enc?ref=$ref" -o bundle.enc
 echo "$checksum  bundle.enc" | sha256sum -c -
 openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/opt/yeho-habbits/pass -in bundle.enc -out app.tgz
 /opt/yeho-habbits/deploy.sh < app.tgz
