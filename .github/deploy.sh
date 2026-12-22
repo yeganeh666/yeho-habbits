@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installed by the administrator as a forced SSH command.
+# Receives a verified standalone archive on stdin.
 set -euo pipefail
 cd /opt/yeho-habbits
 exec 9>deploy.lock
@@ -20,6 +20,7 @@ if start "$release"; then
   for i in {1..30}; do
     if [ "$(docker inspect -f '{{.State.Health.Status}}' habitly-fa)" = healthy ]; then
       ln -sfn "$release" current
+      find . -maxdepth 1 -type d -name "release.????????" ! -samefile "$release" -mtime +3 -exec rm -rf -- {} +
       echo "Healthy release ${release##*/}"
       exit 0
     fi

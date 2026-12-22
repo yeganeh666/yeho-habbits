@@ -240,15 +240,17 @@ Made with ❤️ for building better days, one habit at a time.
 
 ### GitHub Actions deployment to yeho
 
-Merging a pull request into `master` or manually running **Deploy to yeho** on
-`master` builds the current branch tip on GitHub. Direct pushes skip deployment.
-The runner needs repository secrets `NEXT_PUBLIC_SUPABASE_URL`,
-`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `YEHO_TARGET`, `YEHO_SSH_KEY` and
-`YEHO_KNOWN_HOSTS`. Keep service credentials in the server's mode-600
-`/opt/yeho-habbits/.env`.
+A merged PR into master or a manual run on master builds the current tip.
+Actions uses NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY,
+encrypts the bundle with YEHO_BUNDLE_PASSWORD and signs its manifest with
+YEHO_SSH_KEY. The dedicated yeho-bundle branch holds only the latest
+encrypted archive, manifest and signature. Direct pushes to master skip deployment.
 
-The SSH key is restricted to the server's installed copy of
-`.github/deploy.sh`. Update that copy separately when changing the script.
-It runs the standalone bundle with Node 22 in Docker on 127.0.0.1:3000,
-checks /login and restores the previous release if the new container fails
-its health check. Set APP_URL to the HTTPS origin when configuring a proxy.
+The yeho-habbits.timer service polls GitHub every two minutes. Its installed
+copy of .github/pull.sh verifies the signature, run ID and digest, decrypts
+the archive and invokes .github/deploy.sh. Update both scripts separately
+on the server in /opt/yeho-habbits. Keep pass, signers and .env there.
+A green workflow confirms publication. Check the deployed file for the
+healthy run ID and source commit, and journalctl -u yeho-habbits.service
+for errors. Docker serves the app on 127.0.0.1:3000 and restores the
+previous release if the new container fails its /login health check.
