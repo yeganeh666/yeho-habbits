@@ -237,3 +237,18 @@ Issues and pull requests are welcome. Before submitting a PR, please run `pnpm l
 <div align="center">
 Made with ❤️ for building better days, one habit at a time.
 </div>
+
+### GitHub Actions deployment to yeho
+
+Merging a pull request into `master` or manually running **Deploy to yeho** on
+`master` builds the current branch tip on GitHub. Direct pushes skip deployment.
+The runner needs repository secrets `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `YEHO_TARGET`, `YEHO_SSH_KEY` and
+`YEHO_KNOWN_HOSTS`. Keep service credentials in the server's mode-600
+`/opt/yeho-habbits/.env`.
+
+The SSH key is restricted to the server's installed copy of
+`.github/deploy.sh`. Update that copy separately when changing the script.
+It runs the standalone bundle with Node 22 in Docker on 127.0.0.1:3000,
+checks /login and restores the previous release if the new container fails
+its health check. Set APP_URL to the HTTPS origin when configuring a proxy.

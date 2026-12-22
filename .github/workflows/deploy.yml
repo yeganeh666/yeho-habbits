@@ -1,0 +1,59 @@
+name: Deploy to yeho
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yeho-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Type-check
+        run: |
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm lint
+
+      - name: Build standalone app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$NEXT_PUBLIC_SUPABASE_URL" && test -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" || exit 1
+          pnpm build
+          cp -R public .next/standalone/
+          cp -R .next/static .next/standalone/.next/
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.YEHO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.YEHO_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.YEHO_TARGET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$keys/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$keys/known_hosts"
+          tar --exclude='.env*' -C .next/standalone -czf - . | ssh -T -o IdentitiesOnly=yes -i "$keys/key" -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/known_hosts" \
+            -o ConnectTimeout=20 "$TARGET" deploy
