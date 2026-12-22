@@ -1,0 +1,20 @@
+name: yeho-independent
+services:
+  app:
+    image: yeho-independent:1212
+    restart: unless-stopped
+    env_file: app.env
+    ports:
+      - "127.0.0.1:18312:3000"
+    networks: [database, store]
+  yeho-store:
+    image: postgrest/postgrest:v13.0.7
+    restart: unless-stopped
+    env_file: store.env
+    networks: [database, store]
+networks:
+  database:
+    external: true
+    name: yeho-postgres_default
+  store:
+    internal: true
