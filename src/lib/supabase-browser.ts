@@ -1,61 +1,15 @@
-import { createBrowserClient } from "@supabase/ssr";
-import { getClientSupabaseCredentials } from "./supabase-config";
-
-let client: ReturnType<typeof createBrowserClient> | null = null;
-let lastUrl = "";
-let lastKey = "";
-
-export function sb(): ReturnType<typeof createBrowserClient> {
-  const { url, anonKey, isConfigured } = getClientSupabaseCredentials();
-
-  if (isConfigured && (client === null || lastUrl !== url || lastKey !== anonKey)) {
-    client = createBrowserClient(url, anonKey);
-    lastUrl = url;
-    lastKey = anonKey;
-    return client;
-  }
-
-  if (client) {
-    return client;
-  }
-
-  // Fallback client for unconfigured state — no mock data!
-  const unconfiguredError = { message: "پایگاه داده Supabase هنوز تنظیم نشده است. لطفاً ابتدا به حساب Supabase خود متصل شوید." };
-  return {
-    auth: {
-      getUser: async () => ({ data: { user: null }, error: unconfiguredError }),
-      getSession: async () => ({ data: { session: null }, error: null }),
-      signInWithPassword: async () => ({ data: { session: null, user: null }, error: unconfiguredError }),
-      signUp: async () => ({ data: { session: null, user: null }, error: unconfiguredError }),
-      signOut: async () => ({ error: null }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
-    },
-    from: (_table: string) => {
-      const emptyBuilder: any = {
-        select: () => emptyBuilder,
-        order: () => emptyBuilder,
-        eq: () => emptyBuilder,
-        gte: () => emptyBuilder,
-        lte: () => emptyBuilder,
-        in: () => emptyBuilder,
-        single: () => emptyBuilder,
-        maybeSingle: () => emptyBuilder,
-        insert: () => emptyBuilder,
-        update: () => emptyBuilder,
-        upsert: () => emptyBuilder,
-        delete: () => emptyBuilder,
-        then: (onFulfilled: any) => Promise.resolve(onFulfilled({ data: null, error: unconfiguredError })),
-      };
-      return emptyBuilder;
-    },
-  } as any;
+import { PostgrestClient } from "@supabase/postgrest-js";
+type Account = {id:string;email:string};
+async function account(action:string,body?:object):Promise<{data:{user:Account|null;session:{user:Account}|null};error:{message:string}|null}> {
+  const res=await fetch("/api/account/"+action,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  if(!res.ok) throw new Error("network error");
+  return res.json();
 }
-
-/**
- * کاربر فعلی از نشست ذخیره‌شده در مرورگر (بدون رفت‌وبرگشت شبکه).
- * auth.getUser() برای هر بار فراخوانی یک درخواست به سرور احراز هویت می‌زند و
- * باعث کندی هر صفحه می‌شد؛ امنیت داده‌ها هم‌چنان با RLS در پایگاه داده تضمین است.
- */
+export function sb(){
+  const url=typeof window==="undefined"?"http://localhost":window.location.origin;
+  const client=new PostgrestClient(url+"/api/store");
+  return Object.assign(client,{auth:{getSession:()=>account("session"),signInWithPassword:(body:object)=>account("login",body),signUp:(body:object)=>account("signup",body),signOut:()=>account("logout",{})}});
+}
 export async function sessionUser() {
   const { data } = await sb().auth.getSession();
   return { user: data.session?.user ?? null };

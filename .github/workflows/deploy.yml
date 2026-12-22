@@ -2,9 +2,8 @@ name: Deploy to yeho
 
 on:
   workflow_dispatch:
-  pull_request:
+  push:
     branches: [master]
-    types: [closed]
 
 permissions:
   contents: write
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true)
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,17 +28,15 @@ jobs:
           node-version: 22
       - name: Type-check
         run: |
-          npm install --global pnpm@10
+          npm install --global pnpm@10.32.1
           pnpm install --frozen-lockfile
           pnpm lint
 
       - name: Build standalone app
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
-          test -n "$NEXT_PUBLIC_SUPABASE_URL" && test -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" || exit 1
           pnpm build
+          test -f '.next/standalone/.next/server/app/api/account/[action]/route.js'
+          test -f '.next/standalone/.next/server/app/api/store/[...path]/route.js'
           cp -R public .next/standalone/
           cp -R .next/static .next/standalone/.next/
       - name: Publish signed encrypted bundle for yeho

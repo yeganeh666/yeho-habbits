@@ -240,17 +240,19 @@ Made with ❤️ for building better days, one habit at a time.
 
 ### GitHub Actions deployment to yeho
 
-A merged PR into master or a manual run on master builds the current tip.
-Actions uses NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY,
-encrypts the bundle with YEHO_BUNDLE_PASSWORD and signs its manifest with
-YEHO_SSH_KEY. The dedicated yeho-bundle branch holds only the latest
-encrypted archive, manifest and signature. Direct pushes to master skip deployment.
+Updates to master (including merged PRs) and manual runs on master publish
+the Next.js standalone build. Actions encrypts it with YEHO_BUNDLE_PASSWORD
+and signs the manifest with YEHO_SSH_KEY. The yeho-bundle branch holds
+the encrypted archive, manifest and signature.
 
-The yeho-habbits.timer service polls GitHub every two minutes. Its installed
-copy of .github/pull.sh verifies the signature, run ID and digest, decrypts
-the archive and invokes .github/deploy.sh. Update both scripts separately
-on the server in /opt/yeho-habbits. Keep pass, signers and .env there.
-A green workflow confirms publication. Check the deployed file for the
-healthy run ID and source commit, and journalctl -u yeho-habbits.service
-for errors. Docker serves the app on 127.0.0.1:3000 and restores the
-previous release if the new container fails its /login health check.
+On the server, yeho-habbits.timer polls every two minutes. The installed
+/opt/yeho-habbits/pull.sh verifies and decrypts the build. Its sibling
+deploy.sh updates only the app service in /opt/yeganeh/yeho-independent
+through a managed compose.override.yaml. Keep both scripts in sync with
+.github when changing deployment logic. Compose keeps the existing app.env,
+store.env, PostgreSQL network and yeho-store service. Nginx proxies
+https://yeho.p3o.ir to 127.0.0.1:18312. Failed application or database checks
+restore the previous Compose configuration.
+
+A green workflow confirms publication. Check /opt/yeho-habbits/deployed
+for the active run and commit and journalctl -u yeho-habbits.service for logs.
